@@ -1,0 +1,51 @@
+services:
+  nats:
+    image: nats:2.10
+    command: ['-js', '-sd', '/data']
+    volumes: ['broker:/data']
+  order-db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: demo
+    volumes: ['orders:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  inventory-db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: demo
+    volumes: ['inventory:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  order:
+    build: ./order-service
+    environment:
+      DATABASE_URL: postgres://postgres:demo@order-db/postgres
+      NATS_URL: nats://nats:4222
+    depends_on:
+      order-db:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    ports: ['127.0.0.1:3000:3000']
+  inventory:
+    build: ./inventory-service
+    environment:
+      DATABASE_URL: postgres://postgres:demo@inventory-db/postgres
+      NATS_URL: nats://nats:4222
+    depends_on:
+      inventory-db:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    ports: ['127.0.0.1:3001:3000']
+volumes:
+  broker:
+  orders:
+  inventory:
