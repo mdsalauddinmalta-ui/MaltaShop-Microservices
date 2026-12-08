@@ -1,0 +1,29 @@
+name: Prototype smoke test
+
+on: [push, pull_request, workflow_dispatch]
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate syntax and Compose
+        run: |
+          node --check order-service/app.js
+          node --check inventory-service/app.js
+          docker compose config --quiet
+
+      - name: Build and start
+        run: docker compose up -d --build
+
+      - name: Verify order and inventory event
+        run: bash tests/smoke.sh
+
+      - name: Collect logs
+        if: always()
+        run: docker compose logs
+
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v
